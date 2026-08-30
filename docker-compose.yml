@@ -1,0 +1,47 @@
+version: "3.9"
+
+services:
+  # ─────────────────────────────────────────
+  #  PostgreSQL 15 Database
+  # ─────────────────────────────────────────
+  db:
+    image: postgres:15-alpine
+    container_name: gymtracker_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gymuser}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gympassword}
+      POSTGRES_DB: ${POSTGRES_DB:-gymtracker}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gymuser} -d ${POSTGRES_DB:-gymtracker}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─────────────────────────────────────────
+  #  FastAPI Web Service
+  # ─────────────────────────────────────────
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: gymtracker_api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-gymuser}:${POSTGRES_PASSWORD:-gympassword}@db:5432/${POSTGRES_DB:-gymtracker}
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app                    # hot-reload during development
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
